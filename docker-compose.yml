@@ -1,0 +1,52 @@
+version: '3.8'
+
+services:
+  db:
+    image: postgres:15
+    environment:
+      POSTGRES_USER: user
+      POSTGRES_PASSWORD: password
+      POSTGRES_DB: pageant_db
+    volumes:
+      - db_data:/var/lib/postgresql/data
+    networks:
+      - pageant-net
+    ports:
+      - '5432:5432'
+
+  redis:
+    image: redis:7
+    networks:
+      - pageant-net
+    ports:
+      - '6379:6379'
+
+  app:
+    build: .
+    environment:
+      NODE_ENV: development
+      DATABASE_URL: 'postgresql://user:password@db:5432/pageant_db'
+      NEXTAUTH_URL: 'http://localhost:3000'
+      NEXTAUTH_SECRET: 'devsecret'
+      REDIS_URL: 'redis://redis:6379'
+      SENDGRID_API_KEY: ''
+      MAIL_FROM: 'no-reply@example.com'
+      SEED_DB: 'true'
+      DB_HOST: db
+      DB_PORT: '5432'
+    ports:
+      - '3000:3000'
+    depends_on:
+      - db
+      - redis
+    networks:
+      - pageant-net
+    healthcheck:
+      test: ['CMD-SHELL', 'curl -f http://localhost:3000/_next/ || exit 1']
+
+volumes:
+  db_data:
+
+networks:
+  pageant-net:
+    driver: bridge

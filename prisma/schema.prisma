@@ -1,0 +1,152 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role { ADMIN JUDGE VOTER }
+enum AwardType { SINGLE_VOTE SCORE_BASED }
+enum CandidateStatus { ACTIVE INACTIVE WITHDRAWN }
+
+model User {
+  id        String   @id @default(cuid())
+  name      String?
+  email     String   @unique
+  role      Role     @default(VOTER)
+  image     String?
+  createdAt DateTime @default(now())
+  judge     Judge?
+  accounts  Account[]
+  sessions  Session[]
+}
+
+model Account {
+  id                 String  @id @default(cuid())
+  userId             String
+  type               String
+  provider           String
+  providerAccountId  String
+  refresh_token      String?
+  access_token       String?
+  expires_at         Int?
+  token_type         String?
+  scope              String?
+  id_token           String?
+  session_state      String?
+
+  user User @relation(fields: [userId], references: [id])
+  @@index([provider, providerAccountId])
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+  user         User     @relation(fields: [userId], references: [id])
+}
+
+model District {
+  id        String     @id @default(cuid())
+  name      String     @unique
+  createdAt DateTime   @default(now())
+  candidates Candidate[]
+}
+
+model Candidate {
+  id             String          @id @default(cuid())
+  number         Int             @unique
+  fullName       String
+  photoUrl       String?
+  district       District?       @relation(fields: [districtId], references: [id])
+  districtId     String?
+  bio            String?
+  status         CandidateStatus @default(ACTIVE)
+  introVideoUrl  String?
+  bgMusicUrl     String?
+  createdAt      DateTime        @default(now())
+  judgeScores    JudgeScore[]
+  publicVotes    PublicVote[]
+}
+
+model Award {
+  id            String     @id @default(cuid())
+  name          String
+  type          AwardType
+  publicVoting  Boolean    @default(false)
+  order         Int        @default(0)
+  createdAt     DateTime   @default(now())
+  judgeScores   JudgeScore[]
+  publicVotes   PublicVote[]
+}
+
+model Judge {
+  id        String   @id @default(cuid())
+  user      User     @relation(fields: [userId], references: [id])
+  userId    String   @unique
+  name      String
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now())
+  scores    JudgeScore[]
+}
+
+model JudgeScore {
+  id          String   @id @default(cuid())
+  judge       Judge    @relation(fields: [judgeId], references: [id])
+  judgeId     String
+  award       Award    @relation(fields: [awardId], references: [id])
+  awardId     String
+  candidate   Candidate @relation(fields: [candidateId], references: [id])
+  candidateId String
+  score       Float
+  createdAt   DateTime @default(now())
+
+  @@unique([judgeId, awardId, candidateId])
+  @@index([awardId, candidateId])
+}
+
+model PublicVote {
+  id                String     @id @default(cuid())
+  publicUser        PublicUser? @relation(fields: [publicUserId], references: [id])
+  publicUserId      String?
+  candidate         Candidate  @relation(fields: [candidateId], references: [id])
+  candidateId       String
+  award             Award      @relation(fields: [awardId], references: [id])
+  awardId           String
+  ipHash            String?
+  deviceFingerprint String?
+  createdAt         DateTime   @default(now())
+
+  @@index([candidateId, awardId])
+  @@index([publicUserId])
+}
+
+model PublicUser {
+  id         String   @id @default(cuid())
+  email      String?  @unique
+  verified   Boolean  @default(false)
+  createdAt  DateTime @default(now())
+  otps       OTP[]
+  votes      PublicVote[]
+}
+
+model OTP {
+  id           String   @id @default(cuid())
+  publicUser   PublicUser @relation(fields: [publicUserId], references: [id])
+  publicUserId String
+  tokenHash    String
+  expiresAt    DateTime
+  attempts     Int      @default(0)
+  consumed     Boolean  @default(false)
+  createdAt    DateTime @default(now())
+}
+
+model AnalyticsData {
+  id        String   @id @default(cuid())
+  event     String
+  payload   Json
+  createdAt DateTime @default(now())
+}
